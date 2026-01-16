@@ -243,23 +243,14 @@
         .day-content {
             max-height: 0;
             overflow: hidden;
-            transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+                        opacity 0.3s ease;
+            opacity: 0;
         }
 
         .day-content.expanded {
-            max-height: 2000px;
-            animation: slideDown 0.5s ease;
-        }
-
-        @keyframes slideDown {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            max-height: 3000px;
+            opacity: 1;
         }
 
         .timeline {
@@ -723,12 +714,24 @@
             updateOverview();
         }
 
-        // 切换日期展开/折叠
+        // 切换日期展开/折叠（手风琴效果）
         function toggleDay(day) {
             const dayId = `day-${day}`;
-            const isExpanded = localStorage.getItem(`${dayId}-expanded`) === 'true';
-            localStorage.setItem(`${dayId}-expanded`, !isExpanded);
-            renderItinerary();
+            const dayCard = document.querySelector(`[data-day="${day}"]`);
+            const dayContent = dayCard.querySelector('.day-content');
+            const toggleIcon = dayCard.querySelector('.toggle-icon');
+            const isExpanded = dayContent.classList.contains('expanded');
+            
+            // 切换展开状态
+            if (isExpanded) {
+                dayContent.classList.remove('expanded');
+                toggleIcon.classList.remove('expanded');
+                localStorage.removeItem(`${dayId}-expanded`);
+            } else {
+                dayContent.classList.add('expanded');
+                toggleIcon.classList.add('expanded');
+                localStorage.setItem(`${dayId}-expanded`, 'true');
+            }
         }
 
         // 切换事件完成状态
