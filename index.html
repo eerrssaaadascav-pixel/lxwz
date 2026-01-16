@@ -131,18 +131,96 @@
             border-top: 3px solid #ff69b4;
         }
 
-        .edit-mode-indicator {
+        .save-button {
             position: fixed;
             top: 20px;
             right: 20px;
             background: #ff69b4;
             color: white;
-            padding: 10px 20px;
-            border-radius: 20px;
+            padding: 12px 24px;
+            border-radius: 25px;
             font-size: 14px;
             z-index: 1000;
             box-shadow: 0 4px 12px rgba(255, 105, 180, 0.3);
             animation: slideInRight 0.3s ease;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: none;
+        }
+
+        .save-button:hover {
+            background: #ff1493;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(255, 105, 180, 0.4);
+        }
+
+        .save-button:active {
+            transform: translateY(0);
+        }
+
+        .save-button.saving {
+            background: #4caf50;
+            animation: pulse 1s ease infinite;
+        }
+
+        /* 新增节点按钮 */
+        .add-event-btn {
+            display: none;
+            margin: 15px 0;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #ff9ec5 0%, #ff6bb3 100%);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            font-weight: 600;
+        }
+
+        body.edit-mode .add-event-btn {
+            display: block;
+        }
+
+        .add-event-btn:hover {
+            background: linear-gradient(135deg, #ff6bb3 0%, #ff4da6 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 105, 180, 0.3);
+        }
+
+        .add-event-btn:active {
+            transform: translateY(0);
+        }
+
+        /* 删除节点按钮 */
+        .delete-event-btn {
+            display: none;
+            margin-left: 10px;
+            padding: 4px 8px;
+            background: #ff4757;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            vertical-align: middle;
+        }
+
+        body.edit-mode .delete-event-btn {
+            display: inline-block;
+        }
+
+        .delete-event-btn:hover {
+            background: #ff3838;
+            transform: scale(1.1);
+        }
+
+        .delete-event-btn:active {
+            transform: scale(0.95);
         }
 
         @keyframes slideInRight {
@@ -523,9 +601,9 @@
         <div class="header">
             <h1 id="mainTitle" contenteditable="false">✈️ 旅行行程指南</h1>
         </div>
-        <div id="editModeIndicator" class="edit-mode-indicator" style="display: none;">
-            ✏️ 编辑模式已开启
-        </div>
+        <button id="saveButton" class="save-button" onclick="saveAllData()">
+            💾 保存
+        </button>
 
         <div class="overview">
             <h2>📊 行程概览</h2>
@@ -789,11 +867,15 @@
                                                            ${isCompleted ? 'checked' : ''} 
                                                            onchange="toggleEvent('${eventId}')">
                                                     <label for="${eventId}">已完成</label>
+                                                    ${editMode ? `<button class="delete-event-btn" onclick="deleteEvent(${day.day}, ${index})" title="删除节点">🗑️</button>` : ''}
                                                 </div>
                                             </div>
                                         </div>
                                     `;
                                 }).join('')}
+                                <button class="add-event-btn" onclick="addNewEvent(${day.day})">
+                                    ➕ 新增节点
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -948,15 +1030,15 @@
         // 切换编辑模式
         function toggleEditMode() {
             const isEditMode = document.body.classList.toggle('edit-mode');
-            const indicator = document.getElementById('editModeIndicator');
+            const saveButton = document.getElementById('saveButton');
             
             localStorage.setItem('edit-mode', isEditMode ? 'true' : 'false');
             
             if (isEditMode) {
-                indicator.style.display = 'block';
+                saveButton.style.display = 'block';
                 enableEditMode();
             } else {
-                indicator.style.display = 'none';
+                saveButton.style.display = 'none';
                 disableEditMode();
             }
         }
@@ -1058,6 +1140,164 @@
                 });
             });
         }
+
+        // 保存所有数据（包括新增的节点）
+        function saveAllData() {
+            const saveButton = document.getElementById('saveButton');
+            saveButton.classList.add('saving');
+            saveButton.textContent = '💾 保存中...';
+            
+            // 保存标题
+            const title = document.getElementById('mainTitle').textContent;
+            localStorage.setItem('edited-title', title);
+            
+            // 保存概览数据
+            const totalDays = document.getElementById('totalDays').textContent;
+            const budget = document.querySelector('.overview-item:last-child span:last-child').textContent;
+            localStorage.setItem('edited-totalDays', totalDays);
+            localStorage.setItem('edited-budget', budget);
+            
+            // 保存所有卡片数据到itineraryData
+            document.querySelectorAll('.day-card').forEach((card) => {
+                const day = parseInt(card.getAttribute('data-day'));
+                const dayData = itineraryData.find(d => d.day === day);
+                
+                if (dayData) {
+                    // 更新标题和日期
+                    const title = card.querySelector('.day-title').textContent;
+                    const date = card.querySelector('.day-date').textContent;
+                    
+                    // 提取日期（如果可编辑的话，尝试解析）
+                    // 这里我们保持原有日期格式
+                    
+                    // 更新事件列表
+                    const events = [];
+                    card.querySelectorAll('.timeline-item').forEach((eventItem) => {
+                        const time = eventItem.querySelector('.timeline-time')?.textContent.trim() || '';
+                        const eventText = eventItem.querySelector('.timeline-event')?.textContent.trim() || '';
+                        const details = eventItem.querySelector('.timeline-details')?.textContent.trim() || '';
+                        const badges = Array.from(eventItem.querySelectorAll('.info-badge')).map(b => b.textContent.trim());
+                        
+                        // 解析badge来确定type和cost
+                        let type = 'note';
+                        let cost = null;
+                        
+                        badges.forEach(badge => {
+                            if (badge.includes('交通') || badge.includes('🚄')) {
+                                type = 'transport';
+                            } else if (badge.includes('住宿') || badge.includes('🏨')) {
+                                type = 'accommodation';
+                            } else if (badge.includes('💰') || badge.includes('¥')) {
+                                cost = badge.replace('💰', '').trim();
+                            }
+                        });
+                        
+                        events.push({
+                            time: time,
+                            event: eventText,
+                            details: details || undefined,
+                            cost: cost || undefined,
+                            type: type
+                        });
+                    });
+                    
+                    dayData.events = events;
+                }
+            });
+            
+            // 清理旧的localStorage事件数据
+            itineraryData.forEach(day => {
+                const dayId = `day-${day.day}`;
+                // 清理超出当前事件数量的旧数据
+                for (let i = day.events.length; i < 100; i++) {
+                    localStorage.removeItem(`${dayId}-event-${i}`);
+                }
+            });
+            
+            // 保存到localStorage
+            localStorage.setItem('itinerary-data', JSON.stringify(itineraryData));
+            localStorage.setItem('card-order', JSON.stringify(itineraryData.map(d => d.day)));
+            
+            // 保存卡片排序
+            saveCardOrder();
+            
+            // 显示保存成功提示
+            setTimeout(() => {
+                saveButton.classList.remove('saving');
+                saveButton.textContent = '✅ 已保存';
+                setTimeout(() => {
+                    saveButton.textContent = '💾 保存';
+                }, 2000);
+            }, 500);
+        }
+
+        // 新增事件节点
+        function addNewEvent(day) {
+            const dayData = itineraryData.find(d => d.day === day);
+            if (!dayData) return;
+            
+            // 添加新事件到数据
+            const newEvent = {
+                time: '时间',
+                event: '新事件',
+                type: 'note'
+            };
+            
+            dayData.events.push(newEvent);
+            
+            // 展开该卡片（如果未展开）
+            const dayCard = document.querySelector(`[data-day="${day}"]`);
+            if (dayCard) {
+                const dayContent = dayCard.querySelector('.day-content');
+                if (!dayContent.classList.contains('expanded')) {
+                    toggleDay(day);
+                }
+            }
+            
+            // 重新渲染
+            renderItinerary();
+            
+            // 滚动到新添加的节点
+            setTimeout(() => {
+                const newEventItem = dayCard.querySelector('.timeline-item:last-child');
+                if (newEventItem) {
+                    newEventItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    // 高亮新节点
+                    newEventItem.style.animation = 'highlightNew 1s ease';
+                }
+            }, 100);
+        }
+
+        // 删除事件节点
+        function deleteEvent(day, eventIndex) {
+            if (!confirm('确定要删除这个节点吗？')) {
+                return;
+            }
+            
+            const dayData = itineraryData.find(d => d.day === day);
+            if (!dayData || !dayData.events[eventIndex]) return;
+            
+            // 删除事件
+            dayData.events.splice(eventIndex, 1);
+            
+            // 删除相关的localStorage数据
+            const dayId = `day-${day}`;
+            const eventId = `${dayId}-event-${eventIndex}`;
+            localStorage.removeItem(eventId);
+            
+            // 重新渲染
+            renderItinerary();
+        }
+
+        // 添加高亮动画
+        const highlightStyle = document.createElement('style');
+        highlightStyle.textContent = `
+            @keyframes highlightNew {
+                0% { background: rgba(255, 105, 180, 0.3); }
+                100% { background: transparent; }
+            }
+        `;
+        document.head.appendChild(highlightStyle);
 
         // 拖拽排序功能
         let isDragging = false;
@@ -1163,7 +1403,48 @@
             }
         }
 
+        // 加载保存的数据
+        function loadSavedData() {
+            const savedData = localStorage.getItem('itinerary-data');
+            if (savedData) {
+                try {
+                    const parsed = JSON.parse(savedData);
+                    // 合并保存的数据到itineraryData
+                    parsed.forEach(savedDay => {
+                        const index = itineraryData.findIndex(d => d.day === savedDay.day);
+                        if (index !== -1) {
+                            // 更新事件列表
+                            itineraryData[index].events = savedDay.events || itineraryData[index].events;
+                        }
+                    });
+                } catch (e) {
+                    console.error('加载数据失败:', e);
+                }
+            }
+            
+            // 加载保存的标题
+            const savedTitle = localStorage.getItem('edited-title');
+            if (savedTitle) {
+                document.getElementById('mainTitle').textContent = savedTitle;
+            }
+            
+            // 加载保存的概览数据
+            const savedTotalDays = localStorage.getItem('edited-totalDays');
+            if (savedTotalDays) {
+                document.getElementById('totalDays').textContent = savedTotalDays;
+            }
+            
+            const savedBudget = localStorage.getItem('edited-budget');
+            if (savedBudget) {
+                const budgetSpan = document.querySelector('.overview-item:last-child span:last-child');
+                if (budgetSpan) {
+                    budgetSpan.textContent = savedBudget;
+                }
+            }
+        }
+
         // 初始化
+        loadSavedData();
         loadCardOrder();
         createFloatingIcons();
         renderItinerary();
