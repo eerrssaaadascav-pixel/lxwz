@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>旅行行程指南</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #ffeef5 0%, #ffd6e8 50%, #ffc0d9 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 飘落的icon背景 */
+        .floating-icons {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .floating-icon {
+            position: absolute;
+            font-size: 24px;
+            opacity: 0.25;
+            animation: floatDown linear infinite;
+            user-select: none;
+            filter: blur(0.5px);
+            text-shadow: 0 0 10px rgba(255, 105, 180, 0.3);
+        }
+
+        @keyframes floatDown {
+            0% {
+                transform: translateY(-100px) rotate(0deg) scale(0.8);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.25;
+            }
+            50% {
+                transform: translateY(calc(50vh)) rotate(180deg) scale(1);
+            }
+            90% {
+                opacity: 0.25;
+            }
+            100% {
+                transform: translateY(calc(100vh + 100px)) rotate(360deg) scale(0.8);
+                opacity: 0;
+            }
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            text-align: center;
+            color: #d63384;
+            margin-bottom: 30px;
+            animation: fadeInDown 0.6s ease;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 8px rgba(214, 51, 132, 0.2);
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .overview {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 24px rgba(214, 51, 132, 0.15);
+            animation: fadeInUp 0.6s ease 0.2s both;
+            border: 1px solid rgba(255, 182, 193, 0.3);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .overview h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #e91e63;
+        }
+
+        .overview-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 182, 193, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .overview-item:hover {
+            background: rgba(255, 182, 193, 0.1);
+            margin: 0 -10px;
+            padding-left: 10px;
+            padding-right: 10px;
+            border-radius: 8px;
+        }
+
+        .overview-item:last-child {
+            border-bottom: none;
+        }
+
+        .overview-item span:last-child {
+            color: #e91e63;
+            font-weight: 600;
+        }
+
+        .day-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(214, 51, 132, 0.15);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 182, 193, 0.3);
+            animation: fadeInUp 0.6s ease both;
+        }
+
+        .day-card:nth-child(1) { animation-delay: 0.1s; }
+        .day-card:nth-child(2) { animation-delay: 0.2s; }
+        .day-card:nth-child(3) { animation-delay: 0.3s; }
+        .day-card:nth-child(4) { animation-delay: 0.4s; }
+        .day-card:nth-child(5) { animation-delay: 0.5s; }
+        .day-card:nth-child(6) { animation-delay: 0.6s; }
+        .day-card:nth-child(7) { animation-delay: 0.7s; }
+
+        .day-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 12px 32px rgba(214, 51, 132, 0.25);
+        }
+
+        .day-card.today {
+            border: 2px solid #ff69b4;
+            box-shadow: 0 0 30px rgba(255, 105, 180, 0.4);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 30px rgba(255, 105, 180, 0.4);
+            }
+            50% {
+                box-shadow: 0 0 40px rgba(255, 105, 180, 0.6);
+            }
+        }
+
+        .day-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #ff9ec5 0%, #ff6bb3 50%, #ff4da6 100%);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .day-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .day-header:hover::before {
+            left: 100%;
+        }
+
+        .day-header:active {
+            transform: scale(0.98);
+        }
+
+        .day-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .day-date {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+
+        .toggle-icon {
+            font-size: 24px;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            display: inline-block;
+        }
+
+        .toggle-icon.expanded {
+            transform: rotate(180deg);
+        }
+
+        .day-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .day-content.expanded {
+            max-height: 2000px;
+            animation: slideDown 0.5s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .timeline {
+            padding: 20px;
+        }
+
+        .timeline-item {
+            display: flex;
+            margin-bottom: 20px;
+            position: relative;
+            padding-left: 30px;
+            animation: timelineItemFadeIn 0.5s ease both;
+            transition: all 0.3s ease;
+        }
+
+        .timeline-item:nth-child(1) { animation-delay: 0.1s; }
+        .timeline-item:nth-child(2) { animation-delay: 0.2s; }
+        .timeline-item:nth-child(3) { animation-delay: 0.3s; }
+        .timeline-item:nth-child(4) { animation-delay: 0.4s; }
+        .timeline-item:nth-child(5) { animation-delay: 0.5s; }
+
+        @keyframes timelineItemFadeIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .timeline-item:not(:last-child)::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 25px;
+            bottom: -20px;
+            width: 2px;
+            background: linear-gradient(to bottom, #ffb6c1, #ffc0d9);
+        }
+
+        .timeline-dot {
+            position: absolute;
+            left: 0;
+            top: 5px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ff69b4;
+            border: 3px solid white;
+            box-shadow: 0 0 0 2px #ff69b4, 0 0 10px rgba(255, 105, 180, 0.3);
+            transition: all 0.3s ease;
+            animation: dotPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes dotPulse {
+            0%, 100% {
+                box-shadow: 0 0 0 2px #ff69b4, 0 0 10px rgba(255, 105, 180, 0.3);
+            }
+            50% {
+                box-shadow: 0 0 0 3px #ff69b4, 0 0 15px rgba(255, 105, 180, 0.5);
+            }
+        }
+
+        .timeline-item:hover .timeline-dot {
+            transform: scale(1.2);
+            background: #ff1493;
+        }
+
+        .timeline-content {
+            flex: 1;
+            transition: transform 0.3s ease;
+        }
+
+        .timeline-item:hover .timeline-content {
+            transform: translateX(5px);
+        }
+
+        .timeline-time {
+            font-size: 14px;
+            color: #ff69b4;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .timeline-event {
+            font-size: 16px;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .timeline-details {
+            font-size: 14px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .check-item {
+            transition: all 0.3s ease;
+        }
+
+        .check-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            cursor: pointer;
+            accent-color: #ff69b4;
+            transition: transform 0.2s ease;
+        }
+
+        .check-item input[type="checkbox"]:hover {
+            transform: scale(1.1);
+        }
+
+        .check-item input[type="checkbox"]:checked {
+            animation: checkBounce 0.4s ease;
+        }
+
+        @keyframes checkBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .check-item.completed {
+            opacity: 0.6;
+            transition: opacity 0.3s ease;
+        }
+
+        .check-item.completed .timeline-event {
+            text-decoration: line-through;
+            transition: all 0.3s ease;
+        }
+
+        .info-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 8px;
+            font-size: 12px;
+            margin-right: 8px;
+            margin-top: 5px;
+            transition: all 0.3s ease;
+            animation: badgeFadeIn 0.5s ease;
+        }
+
+        @keyframes badgeFadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .info-badge:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .badge-transport {
+            background: #ffe0f0;
+            color: #d63384;
+            border: 1px solid #ffb3d9;
+        }
+
+        .badge-accommodation {
+            background: #ffeef5;
+            color: #e91e63;
+            border: 1px solid #ffc0d9;
+        }
+
+        .badge-note {
+            background: #fff0f5;
+            color: #ff1493;
+            border: 1px solid #ffb6c1;
+        }
+
+        .badge-cost {
+            background: #ffeef5;
+            color: #c2185b;
+            border: 1px solid #ffb3d9;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="floating-icons" id="floatingIcons"></div>
+    <div class="container">
+        <div class="header">
+            <h1>✈️ 旅行行程指南</h1>
+        </div>
+
+        <div class="overview">
+            <h2>📊 行程概览</h2>
+            <div class="overview-item">
+                <span>总天数</span>
+                <span id="totalDays">7 天</span>
+            </div>
+            <div class="overview-item">
+                <span>已完成</span>
+                <span id="completedCount">0 / 0</span>
+            </div>
+            <div class="overview-item">
+                <span>总预算</span>
+                <span>¥4,500</span>
+            </div>
+        </div>
+
+        <div id="itinerary"></div>
+    </div>
+
+    <script>
+        // 示例行程数据
+        const itineraryData = [
+            {
+                day: 1,
+                date: '2026-01-17',
+                events: [
+                    {
+                        time: '晚上',
+                        event: '乘坐火车 K2168（硬座）',
+                        details: '前往武汉',
+                        cost: '¥277 (138.5 × 2)',
+                        type: 'transport'
+                    }
+                ]
+            },
+            {
+                day: 2,
+                date: '2026-01-18',
+                events: [
+                    {
+                        time: '上午',
+                        event: '参观黄鹤楼',
+                        type: 'note'
+                    },
+                    {
+                        time: '下午',
+                        event: '参观湖北省博物馆',
+                        cost: '¥143',
+                        type: 'note'
+                    },
+                    {
+                        time: '晚上',
+                        event: '参观长江大桥',
+                        type: 'note'
+                    },
+                    {
+                        time: '住宿',
+                        event: '酒店住宿',
+                        cost: '¥170',
+                        type: 'accommodation'
+                    }
+                ]
+            },
+            {
+                day: 3,
+                date: '2026-01-19',
+                events: [
+                    {
+                        time: '全天',
+                        event: '参观古德寺、黎黄坡路、户港',
+                        type: 'note'
+                    },
+                    {
+                        time: '晚上',
+                        event: '乘坐火车 K1348（硬座）',
+                        details: '武昌 → 洛阳',
+                        cost: '¥182 (91 × 2)',
+                        type: 'transport'
+                    }
+                ]
+            },
+            {
+                day: 4,
+                date: '2026-01-20',
+                events: [
+                    {
+                        time: '上午',
+                        event: '参观龙门石窟',
+                        type: 'note'
+                    },
+                    {
+                        time: '下午',
+                        event: '参观洛阳博物馆',
+                        type: 'note'
+                    },
+                    {
+                        time: '晚上',
+                        event: '参观丽景门、十字街夜市',
+                        type: 'note'
+                    },
+                    {
+                        time: '住宿',
+                        event: '酒店住宿',
+                        cost: '¥120',
+                        type: 'accommodation'
+                    }
+                ]
+            },
+            {
+                day: 5,
+                date: '2026-01-21',
+                events: [
+                    {
+                        time: '上午',
+                        event: '参观白马寺',
+                        type: 'note'
+                    },
+                    {
+                        time: '下午',
+                        event: '洛邑古城 - 汉服体验',
+                        cost: '¥5',
+                        type: 'note'
+                    },
+                    {
+                        time: '晚上',
+                        event: '应天门灯光秀',
+                        cost: '¥110',
+                        type: 'note'
+                    }
+                ]
+            },
+            {
+                day: 6,
+                date: '2026-01-22',
+                events: [
+                    {
+                        time: '上午',
+                        event: '参观天子驾六博物馆',
+                        type: 'note'
+                    },
+                    {
+                        time: '下午',
+                        event: '参观关林',
+                        cost: '¥38',
+                        type: 'note'
+                    },
+                    {
+                        time: '住宿',
+                        event: '酒店住宿',
+                        cost: '¥140',
+                        type: 'accommodation'
+                    },
+                    {
+                        time: '晚上',
+                        event: '返回长沙',
+                        type: 'transport'
+                    }
+                ]
+            },
+            {
+                day: 7,
+                date: '2026-01-23',
+                events: [
+                    {
+                        time: '全天',
+                        event: '游览老君山',
+                        cost: '¥450',
+                        type: 'note'
+                    }
+                ]
+            }
+        ];
+
+        // 获取今天的日期
+        function getTodayDate() {
+            const today = new Date();
+            return today.toISOString().split('T')[0];
+        }
+
+        // 格式化日期显示
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+            return `${month}月${day}日`;
+        }
+
+        // 获取 badge 类名
+        function getBadgeClass(type) {
+            const badgeMap = {
+                'transport': 'badge-transport',
+                'accommodation': 'badge-accommodation',
+                'note': 'badge-note'
+            };
+            return badgeMap[type] || 'badge-note';
+        }
+
+        // 获取 badge 文字
+        function getBadgeText(type) {
+            const textMap = {
+                'transport': '🚄 交通',
+                'accommodation': '🏨 住宿',
+                'note': '📍 景点'
+            };
+            return textMap[type] || '📍 景点';
+        }
+
+        // 渲染行程
+        function renderItinerary() {
+            const container = document.getElementById('itinerary');
+            const today = getTodayDate();
+            
+            container.innerHTML = itineraryData.map(day => {
+                const isToday = day.date === today;
+                const dayId = `day-${day.day}`;
+                const isExpanded = localStorage.getItem(`${dayId}-expanded`) === 'true';
+                
+                return `
+                    <div class="day-card ${isToday ? 'today' : ''}" data-day="${day.day}">
+                        <div class="day-header" onclick="toggleDay(${day.day})">
+                            <div>
+                                <div class="day-title">Day ${day.day} ${isToday ? '✨ 今天' : ''}</div>
+                                <div class="day-date">${formatDate(day.date)}</div>
+                            </div>
+                            <div class="toggle-icon ${isExpanded ? 'expanded' : ''}">▼</div>
+                        </div>
+                        <div class="day-content ${isExpanded ? 'expanded' : ''}">
+                            <div class="timeline">
+                                ${day.events.map((event, index) => {
+                                    const eventId = `${dayId}-event-${index}`;
+                                    const isCompleted = localStorage.getItem(eventId) === 'true';
+                                    
+                                    return `
+                                        <div class="timeline-item ${isCompleted ? 'completed' : ''}">
+                                            <div class="timeline-dot"></div>
+                                            <div class="timeline-content">
+                                                <div class="timeline-time">${event.time}</div>
+                                                <div class="timeline-event">${event.event}</div>
+                                                ${event.details ? `<div class="timeline-details">${event.details}</div>` : ''}
+                                                <div>
+                                                    <span class="info-badge ${getBadgeClass(event.type)}">${getBadgeText(event.type)}</span>
+                                                    ${event.cost ? `<span class="info-badge badge-cost">💰 ${event.cost}</span>` : ''}
+                                                </div>
+                                                <div class="check-item">
+                                                    <input type="checkbox" 
+                                                           id="${eventId}" 
+                                                           ${isCompleted ? 'checked' : ''} 
+                                                           onchange="toggleEvent('${eventId}')">
+                                                    <label for="${eventId}">已完成</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            updateOverview();
+        }
+
+        // 切换日期展开/折叠
+        function toggleDay(day) {
+            const dayId = `day-${day}`;
+            const isExpanded = localStorage.getItem(`${dayId}-expanded`) === 'true';
+            localStorage.setItem(`${dayId}-expanded`, !isExpanded);
+            renderItinerary();
+        }
+
+        // 切换事件完成状态
+        function toggleEvent(eventId) {
+            const checkbox = document.getElementById(eventId);
+            const item = checkbox.closest('.timeline-item');
+            
+            if (checkbox.checked) {
+                localStorage.setItem(eventId, 'true');
+                item.classList.add('completed');
+                // 添加完成动画
+                item.style.animation = 'completePulse 0.6s ease';
+                setTimeout(() => {
+                    item.style.animation = '';
+                }, 600);
+            } else {
+                localStorage.removeItem(eventId);
+                item.classList.remove('completed');
+            }
+            updateOverview();
+        }
+
+        // 添加完成脉冲动画
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes completePulse {
+                0% { transform: scale(1); }
+                50% { transform: scale(1.05); background: rgba(255, 105, 180, 0.1); }
+                100% { transform: scale(1); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // 更新概览
+        function updateOverview() {
+            let totalEvents = 0;
+            let completedEvents = 0;
+            
+            itineraryData.forEach(day => {
+                day.events.forEach((event, index) => {
+                    totalEvents++;
+                    const eventId = `day-${day.day}-event-${index}`;
+                    if (localStorage.getItem(eventId) === 'true') {
+                        completedEvents++;
+                    }
+                });
+            });
+            
+            document.getElementById('completedCount').textContent = `${completedEvents} / ${totalEvents}`;
+        }
+
+        // 创建飘落的icon
+        function createFloatingIcons() {
+            const container = document.getElementById('floatingIcons');
+            const icons = ['✈️', '🎒', '📷', '🗺️', '🏨', '🚄', '🎫', '🌍', '⭐', '💕', '🌸', '🎀'];
+            
+            // 创建多个飘落的icon
+            for (let i = 0; i < 15; i++) {
+                const icon = document.createElement('div');
+                icon.className = 'floating-icon';
+                icon.textContent = icons[Math.floor(Math.random() * icons.length)];
+                
+                // 随机位置和速度
+                const left = Math.random() * 100;
+                const duration = 15 + Math.random() * 20; // 15-35秒
+                const delay = Math.random() * 5; // 0-5秒延迟
+                const size = 20 + Math.random() * 15; // 20-35px
+                
+                icon.style.left = `${left}%`;
+                icon.style.fontSize = `${size}px`;
+                icon.style.animationDuration = `${duration}s`;
+                icon.style.animationDelay = `${delay}s`;
+                
+                container.appendChild(icon);
+            }
+        }
+
+        // 初始化
+        createFloatingIcons();
+        renderItinerary();
+    </script>
+</body>
+</html>
