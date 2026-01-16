@@ -81,6 +81,79 @@
             font-size: 28px;
             margin-bottom: 10px;
             text-shadow: 2px 2px 8px rgba(214, 51, 132, 0.2);
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.3s ease;
+        }
+
+        .header h1:hover {
+            transform: scale(1.05);
+        }
+
+        /* 编辑模式样式 */
+        body.edit-mode [contenteditable="true"] {
+            outline: 2px dashed #ff69b4;
+            outline-offset: 2px;
+            background: rgba(255, 182, 193, 0.1);
+            border-radius: 4px;
+            padding: 2px 4px;
+            min-height: 1.2em;
+            transition: all 0.2s ease;
+        }
+
+        body.edit-mode [contenteditable="true"]:focus {
+            outline: 2px solid #ff69b4;
+            background: rgba(255, 182, 193, 0.2);
+        }
+
+        body.edit-mode .day-card {
+            cursor: move;
+            position: relative;
+        }
+
+        body.edit-mode .day-card::before {
+            content: '⋮⋮';
+            position: absolute;
+            left: 10px;
+            top: 10px;
+            color: #ff69b4;
+            font-size: 20px;
+            opacity: 0.5;
+            z-index: 10;
+        }
+
+        body.edit-mode .day-card.dragging {
+            opacity: 0.5;
+            transform: rotate(2deg);
+        }
+
+        body.edit-mode .day-card.drag-over {
+            border-top: 3px solid #ff69b4;
+        }
+
+        .edit-mode-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #ff69b4;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(255, 105, 180, 0.3);
+            animation: slideInRight 0.3s ease;
+        }
+
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
         }
 
         @keyframes fadeInDown {
@@ -448,7 +521,10 @@
     <div class="floating-icons" id="floatingIcons"></div>
     <div class="container">
         <div class="header">
-            <h1>✈️ 旅行行程指南</h1>
+            <h1 id="mainTitle" contenteditable="false">✈️ 旅行行程指南</h1>
+        </div>
+        <div id="editModeIndicator" class="edit-mode-indicator" style="display: none;">
+            ✏️ 编辑模式已开启
         </div>
 
         <div class="overview">
@@ -658,10 +734,16 @@
             return textMap[type] || '📍 景点';
         }
 
+        // 检查是否处于编辑模式
+        function isEditMode() {
+            return document.body.classList.contains('edit-mode');
+        }
+
         // 渲染行程
         function renderItinerary() {
             const container = document.getElementById('itinerary');
             const today = getTodayDate();
+            const editMode = isEditMode();
             
             container.innerHTML = itineraryData.map(day => {
                 const isToday = day.date === today;
@@ -669,11 +751,18 @@
                 const isExpanded = localStorage.getItem(`${dayId}-expanded`) === 'true';
                 
                 return `
-                    <div class="day-card ${isToday ? 'today' : ''}" data-day="${day.day}">
-                        <div class="day-header" onclick="toggleDay(${day.day})">
+                    <div class="day-card ${isToday ? 'today' : ''}" 
+                         data-day="${day.day}" 
+                         draggable="${editMode ? 'true' : 'false'}"
+                         ondragstart="handleDragStart(event)"
+                         ondragover="handleDragOver(event)"
+                         ondragleave="handleDragLeave(event)"
+                         ondrop="handleDrop(event)"
+                         ondragend="handleDragEnd(event)">
+                        <div class="day-header" onclick="handleDayHeaderClick(event, ${day.day})">
                             <div>
-                                <div class="day-title">Day ${day.day} ${isToday ? '✨ 今天' : ''}</div>
-                                <div class="day-date">${formatDate(day.date)}</div>
+                                <div class="day-title" contenteditable="${editMode}">Day ${day.day} ${isToday ? '✨ 今天' : ''}</div>
+                                <div class="day-date" contenteditable="${editMode}">${formatDate(day.date)}</div>
                             </div>
                             <div class="toggle-icon ${isExpanded ? 'expanded' : ''}">▼</div>
                         </div>
@@ -687,12 +776,12 @@
                                         <div class="timeline-item ${isCompleted ? 'completed' : ''}">
                                             <div class="timeline-dot"></div>
                                             <div class="timeline-content">
-                                                <div class="timeline-time">${event.time}</div>
-                                                <div class="timeline-event">${event.event}</div>
-                                                ${event.details ? `<div class="timeline-details">${event.details}</div>` : ''}
+                                                <div class="timeline-time" contenteditable="${editMode}">${event.time}</div>
+                                                <div class="timeline-event" contenteditable="${editMode}">${event.event}</div>
+                                                ${event.details ? `<div class="timeline-details" contenteditable="${editMode}">${event.details}</div>` : ''}
                                                 <div>
-                                                    <span class="info-badge ${getBadgeClass(event.type)}">${getBadgeText(event.type)}</span>
-                                                    ${event.cost ? `<span class="info-badge badge-cost">💰 ${event.cost}</span>` : ''}
+                                                    <span class="info-badge ${getBadgeClass(event.type)}" contenteditable="${editMode}">${getBadgeText(event.type)}</span>
+                                                    ${event.cost ? `<span class="info-badge badge-cost" contenteditable="${editMode}">💰 ${event.cost}</span>` : ''}
                                                 </div>
                                                 <div class="check-item">
                                                     <input type="checkbox" 
@@ -712,6 +801,27 @@
             }).join('');
             
             updateOverview();
+            if (editMode) {
+                setupEditModeListeners();
+            }
+        }
+
+        // 处理卡片头部点击
+        function handleDayHeaderClick(event, day) {
+            // 如果正在拖拽，不处理点击
+            if (isDragging) {
+                return;
+            }
+            // 如果点击的是toggle-icon，总是允许展开/折叠
+            if (event.target.closest('.toggle-icon')) {
+                toggleDay(day);
+                return;
+            }
+            // 如果不在编辑模式，允许展开/折叠
+            if (!isEditMode()) {
+                toggleDay(day);
+            }
+            // 在编辑模式下，如果点击的不是toggle-icon，不处理（允许拖拽）
         }
 
         // 切换日期展开/折叠（手风琴效果）
@@ -809,9 +919,259 @@
             }
         }
 
+        // 编辑模式相关变量
+        let clickCount = 0;
+        let clickTimer = null;
+        let draggedElement = null;
+
+        // 监听标题点击（5次进入编辑模式）
+        document.getElementById('mainTitle').addEventListener('click', function() {
+            clickCount++;
+            
+            // 清除之前的计时器
+            if (clickTimer) {
+                clearTimeout(clickTimer);
+            }
+            
+            // 如果5秒内没有再次点击，重置计数
+            clickTimer = setTimeout(() => {
+                clickCount = 0;
+            }, 2000);
+            
+            // 连续点击5次，切换编辑模式
+            if (clickCount >= 5) {
+                clickCount = 0;
+                toggleEditMode();
+            }
+        });
+
+        // 切换编辑模式
+        function toggleEditMode() {
+            const isEditMode = document.body.classList.toggle('edit-mode');
+            const indicator = document.getElementById('editModeIndicator');
+            
+            localStorage.setItem('edit-mode', isEditMode ? 'true' : 'false');
+            
+            if (isEditMode) {
+                indicator.style.display = 'block';
+                enableEditMode();
+            } else {
+                indicator.style.display = 'none';
+                disableEditMode();
+            }
+        }
+
+        // 启用编辑模式
+        function enableEditMode() {
+            // 让标题可编辑
+            const mainTitle = document.getElementById('mainTitle');
+            if (mainTitle) {
+                mainTitle.setAttribute('contenteditable', 'true');
+            }
+            
+            // 让概览标题可编辑
+            const overviewTitle = document.querySelector('.overview h2');
+            if (overviewTitle) {
+                overviewTitle.setAttribute('contenteditable', 'true');
+            }
+            
+            // 让概览区域可编辑（除了已完成计数，因为它是自动计算的）
+            const overviewItems = document.querySelectorAll('.overview-item span');
+            overviewItems.forEach(item => {
+                if (item.id !== 'completedCount') {
+                    item.setAttribute('contenteditable', 'true');
+                }
+            });
+            
+            // 重新渲染以启用卡片拖拽和内容编辑
+            renderItinerary();
+            
+            // 设置编辑监听器
+            setTimeout(() => {
+                setupEditModeListeners();
+            }, 100);
+        }
+
+        // 禁用编辑模式
+        function disableEditMode() {
+            // 保存所有编辑内容
+            saveAllEdits();
+            
+            // 移除所有contenteditable
+            document.querySelectorAll('[contenteditable="true"]').forEach(el => {
+                el.setAttribute('contenteditable', 'false');
+            });
+            
+            // 重新渲染以禁用卡片拖拽
+            renderItinerary();
+        }
+
+        // 设置编辑模式监听器
+        function setupEditModeListeners() {
+            // 监听所有可编辑元素的内容变化
+            document.querySelectorAll('[contenteditable="true"]').forEach(el => {
+                el.addEventListener('blur', function() {
+                    saveEditableContent(this);
+                });
+            });
+        }
+
+        // 保存可编辑内容
+        function saveEditableContent(element) {
+            const key = element.className + '-' + (element.id || element.textContent.substring(0, 20));
+            localStorage.setItem('edit-' + key, element.textContent);
+        }
+
+        // 保存所有编辑
+        function saveAllEdits() {
+            // 保存标题
+            const title = document.getElementById('mainTitle').textContent;
+            localStorage.setItem('edited-title', title);
+            
+            // 保存概览数据
+            const totalDays = document.getElementById('totalDays').textContent;
+            const budget = document.querySelector('.overview-item:last-child span:last-child').textContent;
+            localStorage.setItem('edited-totalDays', totalDays);
+            localStorage.setItem('edited-budget', budget);
+            
+            // 保存卡片内容
+            document.querySelectorAll('.day-card').forEach((card, index) => {
+                const day = card.getAttribute('data-day');
+                const title = card.querySelector('.day-title').textContent;
+                const date = card.querySelector('.day-date').textContent;
+                
+                localStorage.setItem(`edited-day-${day}-title`, title);
+                localStorage.setItem(`edited-day-${day}-date`, date);
+                
+                // 保存事件内容
+                const events = card.querySelectorAll('.timeline-item');
+                events.forEach((eventItem, eventIndex) => {
+                    const time = eventItem.querySelector('.timeline-time')?.textContent || '';
+                    const eventText = eventItem.querySelector('.timeline-event')?.textContent || '';
+                    const details = eventItem.querySelector('.timeline-details')?.textContent || '';
+                    const badges = Array.from(eventItem.querySelectorAll('.info-badge')).map(b => b.textContent);
+                    
+                    localStorage.setItem(`edited-day-${day}-event-${eventIndex}-time`, time);
+                    localStorage.setItem(`edited-day-${day}-event-${eventIndex}-event`, eventText);
+                    if (details) localStorage.setItem(`edited-day-${day}-event-${eventIndex}-details`, details);
+                    localStorage.setItem(`edited-day-${day}-event-${eventIndex}-badges`, JSON.stringify(badges));
+                });
+            });
+        }
+
+        // 拖拽排序功能
+        let isDragging = false;
+        
+        function handleDragStart(e) {
+            if (!isEditMode()) {
+                e.preventDefault();
+                return false;
+            }
+            // 如果点击的是可编辑元素或toggle-icon，不触发拖拽
+            if (e.target.closest('[contenteditable="true"]') || e.target.closest('.toggle-icon')) {
+                e.preventDefault();
+                return false;
+            }
+            isDragging = true;
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.innerHTML);
+        }
+
+        function handleDragOver(e) {
+            if (!isEditMode()) return;
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            e.dataTransfer.dropEffect = 'move';
+            this.classList.add('drag-over');
+            return false;
+        }
+
+        function handleDragLeave(e) {
+            if (!isEditMode()) return;
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            if (!isEditMode()) return;
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+            
+            if (draggedElement !== this) {
+                const container = document.getElementById('itinerary');
+                const allCards = Array.from(container.querySelectorAll('.day-card'));
+                const draggedIndex = allCards.indexOf(draggedElement);
+                const targetIndex = allCards.indexOf(this);
+                
+                if (draggedIndex < targetIndex) {
+                    container.insertBefore(draggedElement, this.nextSibling);
+                } else {
+                    container.insertBefore(draggedElement, this);
+                }
+                
+                // 保存新的排序
+                saveCardOrder();
+            }
+            
+            this.classList.remove('drag-over');
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            if (!isEditMode()) return;
+            isDragging = false;
+            this.classList.remove('dragging');
+            document.querySelectorAll('.day-card').forEach(card => {
+                card.classList.remove('drag-over');
+            });
+        }
+
+        // 保存卡片排序
+        function saveCardOrder() {
+            const container = document.getElementById('itinerary');
+            const cards = Array.from(container.querySelectorAll('.day-card'));
+            const order = cards.map(card => card.getAttribute('data-day'));
+            localStorage.setItem('card-order', JSON.stringify(order));
+            
+            // 更新itineraryData的顺序
+            const newOrder = [];
+            order.forEach(dayNum => {
+                const day = itineraryData.find(d => d.day === parseInt(dayNum));
+                if (day) newOrder.push(day);
+            });
+            itineraryData.length = 0;
+            itineraryData.push(...newOrder);
+        }
+
+        // 加载保存的排序
+        function loadCardOrder() {
+            const savedOrder = localStorage.getItem('card-order');
+            if (savedOrder) {
+                const order = JSON.parse(savedOrder);
+                const newOrder = [];
+                order.forEach(dayNum => {
+                    const day = itineraryData.find(d => d.day === parseInt(dayNum));
+                    if (day) newOrder.push(day);
+                });
+                if (newOrder.length === itineraryData.length) {
+                    itineraryData.length = 0;
+                    itineraryData.push(...newOrder);
+                }
+            }
+        }
+
         // 初始化
+        loadCardOrder();
         createFloatingIcons();
         renderItinerary();
+        
+        // 检查是否应该进入编辑模式
+        if (localStorage.getItem('edit-mode') === 'true') {
+            toggleEditMode();
+        }
     </script>
 </body>
 </html>
